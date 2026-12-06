@@ -1,10 +1,10 @@
 [package]
 name = "inferno-rs"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.95"
 authors = ["Liam Dziga Douglas Giles"]
-description = "A Rust machine-learning library with tensors, autograd, VAEs and Gaussian processes"
+description = "A probabilistic machine learning library for computational statistics and deep learning research."
 license = "MPL-2.0"
 readme = "README.md"
 documentation = "https://docs.rs/inferno-rs"
