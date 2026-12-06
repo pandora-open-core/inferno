@@ -58,9 +58,7 @@ fn main() -> Result<()> {
     optimizer.backward_step(&loss)?;
     Ok(())
 }
-```
-
-## Model components
+```odel components
 
 Curated VAE, GP and stochastic components are available through
 `inferno::pandorapurple` (formerly `inferno::rustysecrets`).
@@ -86,6 +84,7 @@ cargo run --locked --example notebook_mlp
 cargo run --locked --example notebook_gp
 cargo run --locked --example vae
 cargo run --locked --example custom_gp
+
 ```
 
 ## Check computations with a LEAN4 kernel (Pudding)
