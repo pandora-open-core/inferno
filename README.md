@@ -106,6 +106,17 @@ its dense representation; `check_solution` observes a linear-solve residual.
 Snapshots copy values to CPU/f64 and detach from autograd. These diagnostics
 produce runtime observations; they do not certify solver correctness or gradients.
 
+## A peak behind the proprietary curtain: Pandora's variational core
+inferno::pandora` provides insight into the stable inner core of the Pandora AI alignment daemon. Moreover,
+researchers can use this Pandora sub-library to model data science projects with
+out-of-the-box variational inference and Gaussian Process models. `inferno::pandora::vae` provides a highly specific implementation of a variational
+autoencoder built on the Kumaraswamy beta variational family. `The core library
+is intentionally designed similarly to GPyTorch for maximum leverage over mathematical
+design, including but not limited to gradient preconditioning, tensor caching and per-epoch
+jitter and accuracy settings for approximate Gaussian Process models. Extending this
+scope to customised neural preconditioning settings and research implementations is a welcomed area
+for open-source contributions.
+
 ## Probabilistic ML: Covariance Kernels for Deep and Multitask Variational Gaussian Processes
 
 `inferno::covariance` provides CPU RBF, Matérn 1/2, 3/2 and 5/2, linear,
