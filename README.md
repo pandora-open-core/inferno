@@ -4,50 +4,61 @@
 
 # Inferno
 
-Inferno is an **alpha, open-source Rust SDK** for tensors, automatic
-differentiation, neural models, spectral VAEs and Gaussian processes. It is
-released under [MPL-2.0](LICENSE) as part of Pandora-AI's open-core ecosystem.
-APIs may change. No trained weights are bundled. Linux CPU is the primary
-validation target; optional GPU paths require separate qualification.
-
-Created and contributed by **Liam Dziga Douglas Giles**, founder and CEO of
-**Pandora-AI Proprietary Ltd.** Third-party components retain their own
-copyrights and licenses.
+Inferno is an open-source machine learning library for Rust. Use it to work
+with tensors on CPUs and NVIDIA GPUs, differentiate tensor computations, and
+build neural networks, Gaussian processes (GPs), and variational autoencoders
+(VAEs). Inferno is in alpha and its APIs may change.
 
 ## Install
 
-Add Inferno to your application after the first release is published:
+With Rust 1.95 or newer, add Inferno to your Cargo project:
 
-```toml
-[dependencies]
-inferno = { package = "inferno-rs", version = "0.1.0" }
+```sh
+cargo add inferno-rs --rename inferno
 ```
 
-For local development, replace `version` with `path = "/path/to/inferno-for-crates-io"`.
-Use Rust 1.95 or newer and a C/C++ toolchain. Tensor, autograd, curated model and
-Pudding runtime sources are modules of this crate. Candle comes from crates.io;
-no sibling checkouts or Cargo patch tables are required.
+The default build runs on CPU. Inferno’s model API uses Candle tensors and
+layers through `inferno::prelude`.
 
-## Build a neural model
+## Run on NVIDIA GPUs
+
+```sh
+cargo add inferno-rs --rename inferno --features cuda
+```
+
+With the CUDA toolkit and a compatible NVIDIA driver installed, select GPU 0
+with `Device::new_cuda(0)?` and create your model parameters and input tensors
+on that device.
+
+| Cargo feature | What it enables |
+| --- | --- |
+| `cuda` | CUDA support for Candle-based tensor workloads and Inferno’s tensor backend |
+| `torch-kernels-cuda` | CUDA plus Inferno’s native C++ bridge for ATen-derived kernels, using cuBLAS and cuDNN |
+| `torch-kernels` | The bridge API with stubs that report CUDA is unavailable |
+
+The native bridge also requires a C++17 compiler and cuBLAS and cuDNN
+development libraries. The [CUDA guide](src/cuda/README.md) describes the bridge
+entry points. The small introductory GP example below is CPU-only.
+
+## Train a model
+
+This example takes one optimizer step toward fitting the line *y = 2x + 1*.
 
 ```rust
 use inferno::prelude::*;
 
-let device = Device::Cpu;
-let mut model = Model::new(&device, |vb| nn::linear(1, 1, vb.pp("output")))?;
-let mut optimizer = model.adam(0.01)?;
-let x = Tensor::new(&[[0f32], [1.]], &device)?;
-let target = x.affine(2., 1.)?;
-model.train();
-let loss = nn::loss::mse(&model.forward(&x)?, &target)?;
-optimizer.backward_step(&loss)?;
-model.eval();
-let prediction = model.forward(&x)?;
+fn main() -> Result<()> {
+    let device = Device::Cpu;
+    let mut model = Model::new(&device, |vb| nn::linear(1, 1, vb.pp("output")))?;
+    let mut optimizer = model.adam(0.01)?;
+    let x = Tensor::new(&[[0f32], [1.]], &device)?;
+    let target = x.affine(2., 1.)?;
+    model.train();
+    let loss = nn::loss::mse(&model.forward(&x)?, &target)?;
+    optimizer.backward_step(&loss)?;
+    Ok(())
+}
 ```
-
-`Model` owns registered parameters and supports training mode, optimizers and
-weight save/load. Use the supplied named VarBuilder for each child layer.
-See the [model guide](notebook/README.md).
 
 ## Model components
 
@@ -77,7 +88,7 @@ cargo run --locked --example vae
 cargo run --locked --example custom_gp
 ```
 
-## Check computations with Pudding
+## Check computations with a LEAN4 kernel (Pudding)
 
 ```rust
 use inferno::{diagnostics, pudding::{Check, Engine}};
@@ -90,13 +101,13 @@ checks.check("finite input", Check::Finite(&observation));
 assert!(checks.finish().passed());
 ```
 
-Pudding is included as the `inferno::pudding` module.
+Pudding is imported directly and re-exported as `inferno::pudding`.
 `diagnostics::check_operator` compares a small operator's multiplication against
 its dense representation; `check_solution` observes a linear-solve residual.
 Snapshots copy values to CPU/f64 and detach from autograd. These diagnostics
 produce runtime observations; they do not certify solver correctness or gradients.
 
-## Covariance kernels
+## Probabilistic ML: Covariance Kernels for Deep and Multitask Variational Gaussian Processes
 
 `inferno::covariance` provides CPU RBF, Matérn 1/2, 3/2 and 5/2, linear,
 polynomial, periodic, rational-quadratic, constant and white-noise kernels,
@@ -110,14 +121,11 @@ points; Matérn 1/2 is not differentiable there. White noise compares feature
 vectors for equality, including duplicate rows, and has no input derivative.
 For independent observation noise, use the likelihood instead.
 
-## Tensor types and alpha limits
-
-`inferno::prelude` and `inferno::candle` use Candle tensors. Root
-`inferno::Tensor` uses dk-tensor. Keep a single tensor family within a computation.
-The explicit cross-engine adapter supports CPU first-order F32/F64 gradients.
-Sinkhorn gradients replay only the final 16 updates. See the
-[advanced API](docs/PUBLIC_ML.md), [GP development guide](docs/DEVELOPER_GUIDE.md)
-and [architecture](docs/ARCHITECTURE.md).
+The legacy neural kernel and differentiable multitask GP remain available.
+The newer protected coupling kernel is excluded. Symbolic reductions use tiled
+Candle evaluation; generated CUDA/KeOps backends and the Cloud client have been
+removed. Default execution follows the same path, while workloads that enabled
+generated GPU reductions may run more slowly.
 
 ## Development
 
@@ -129,29 +137,26 @@ cargo doc -p inferno-rs --no-deps --locked
 ```
 
 The external consumer check builds a separate application and exercises the
-Candle API and Pudding integration using registry dependencies. Run
-`cargo package --allow-dirty` to verify the standalone release archive.
-
-For custom convolution layers, use `inferno::convolution::{conv1d_diff, conv2d_diff}`
-to get the view-safe differentiable paths. See [architecture](docs/ARCHITECTURE.md)
-for the registry Candle compatibility details.
-
-## Lean proofs
-
-The newer MPL-2.0 Pudding open-core sources and formal development are included
-in this crate. Runtime checks are available through `inferno::pudding`; formal
-sources, toolchain pins, mathlib lockfile and audit scripts live in
-[`proofs/`](proofs/README.md). Lean and mathlib are external proof-checking tools
-and are not needed to build or use the Rust library. With the pinned Lean
-version installed, run `sh proofs/scripts/check-lean.sh`.
-
-Runtime reports are numerical observations, not formal certificates of Rust
-execution. See [Pudding provenance](src/pudding/PROVENANCE.md) for lineage and
-[third-party notices](docs/THIRD_PARTY.md) for retained licenses.
-
-GPU support is optional: `cuda` enables tensor and Candle CUDA support;
-`torch-kernels` exposes the native bridge API with CPU stubs; and
-`torch-kernels-cuda` builds the C++ bridge against CUDA and cuDNN. GPU builds
-require their native toolchains and libraries.
+Candle API and Pudding integration. Vendored Candle licensing and source changes
+are documented in [its provenance](vendor/candle/PROVENANCE.md).
 
 See [contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).
+
+## Examples and documentation
+
+Run these examples from a source checkout.
+
+| Goal | Command |
+| --- | --- |
+| Train a small neural network | `cargo run --example notebook_mlp` |
+| Predict with a small exact GP and an RBF kernel | `cargo run --example notebook_gp` |
+| Choose your own GP kernel, mean, and observation noise | `cargo run --example custom_gp` |
+| Build a spectral VAE | `cargo run --example vae` |
+
+See the [API reference](https://docs.rs/inferno-rs), [model guide](notebook/README.md),
+and [GP development guide](docs/DEVELOPER_GUIDE.md). The
+[advanced API guide](docs/PUBLIC_ML.md) covers tensor types and specialized models.
+The [Pudding proof guide](proofs/README.md) describes the bundled Lean proofs and
+the scope of the Rust runtime checks.
+
+Created by Liam Dziga Douglas Giles. Released under [MPL-2.0](LICENSE).
