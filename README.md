@@ -58,7 +58,38 @@ fn main() -> Result<()> {
     optimizer.backward_step(&loss)?;
     Ok(())
 }
-```odel components
+```
+
+## Check computations with a LEAN4 kernel (Pudding)
+
+```rust
+use inferno::{diagnostics, pudding::{Check, Engine}};
+use inferno::prelude::*;
+
+let x = Tensor::new(&[0.25f64, 0.75], &Device::Cpu)?;
+let observation = diagnostics::snapshot(&x)?;
+let mut checks = Engine::new();
+checks.check("finite input", Check::Finite(&observation));
+assert!(checks.finish().passed());
+```
+
+Pudding is imported directly and re-exported as `inferno::pudding`.
+`diagnostics::check_operator` compares a small operator's multiplication against
+its dense representation; `check_solution` observes a linear-solve residual.
+Snapshots copy values to CPU/f64 and detach from autograd. These diagnostics
+produce runtime observations; they do not certify solver correctness or gradients.
+
+## A peak behind the proprietary curtain: Pandora's variational core
+
+inferno::pandora` provides insight into the stable inner core of the Pandora AI alignment daemon. Moreover,
+researchers can use this Pandora sub-library to model data science projects with
+out-of-the-box variational inference and Gaussian Process models. `inferno::pandora::vae` provides a highly specific implementation of a variational
+autoencoder built on the Kumaraswamy beta variational family. `The core library
+is intentionally designed similarly to GPyTorch for maximum leverage over mathematical
+design, including but not limited to gradient preconditioning, tensor caching and per-epoch
+jitter and accuracy settings for approximate Gaussian Process models. Extending this
+scope to customised neural preconditioning settings and research implementations is a welcomed area
+for open-source contributions.
 
 Curated VAE, GP and stochastic components are available through
 `inferno::pandorapurple` (formerly `inferno::rustysecrets`).
@@ -84,38 +115,7 @@ cargo run --locked --example notebook_mlp
 cargo run --locked --example notebook_gp
 cargo run --locked --example vae
 cargo run --locked --example custom_gp
-
 ```
-
-## Check computations with a LEAN4 kernel (Pudding)
-
-```rust
-use inferno::{diagnostics, pudding::{Check, Engine}};
-use inferno::prelude::*;
-
-let x = Tensor::new(&[0.25f64, 0.75], &Device::Cpu)?;
-let observation = diagnostics::snapshot(&x)?;
-let mut checks = Engine::new();
-checks.check("finite input", Check::Finite(&observation));
-assert!(checks.finish().passed());
-```
-
-Pudding is imported directly and re-exported as `inferno::pudding`.
-`diagnostics::check_operator` compares a small operator's multiplication against
-its dense representation; `check_solution` observes a linear-solve residual.
-Snapshots copy values to CPU/f64 and detach from autograd. These diagnostics
-produce runtime observations; they do not certify solver correctness or gradients.
-
-## A peak behind the proprietary curtain: Pandora's variational core
-inferno::pandora` provides insight into the stable inner core of the Pandora AI alignment daemon. Moreover,
-researchers can use this Pandora sub-library to model data science projects with
-out-of-the-box variational inference and Gaussian Process models. `inferno::pandora::vae` provides a highly specific implementation of a variational
-autoencoder built on the Kumaraswamy beta variational family. `The core library
-is intentionally designed similarly to GPyTorch for maximum leverage over mathematical
-design, including but not limited to gradient preconditioning, tensor caching and per-epoch
-jitter and accuracy settings for approximate Gaussian Process models. Extending this
-scope to customised neural preconditioning settings and research implementations is a welcomed area
-for open-source contributions.
 
 ## Probabilistic ML: Covariance Kernels for Deep and Multitask Variational Gaussian Processes
 
@@ -169,4 +169,4 @@ and [GP development guide](docs/DEVELOPER_GUIDE.md). The
 The [Pudding proof guide](proofs/README.md) describes the bundled Lean proofs and
 the scope of the Rust runtime checks.
 
-Created by Liam Dziga Douglas Giles. Released under [MPL-2.0](LICENSE).
+Created by PANDORA AI PROPRIETARY LTD. Released under [MPL-2.0](LICENSE).
